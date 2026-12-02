@@ -18,21 +18,16 @@ export function VersionFooter({ className = "" }: { className?: string }) {
       .catch(() => undefined);
   }, []);
   if (!info) return null;
-  const commit = (info.commit || "").slice(0, 7);
-  const latest = (info.latest_commit || "").slice(0, 7);
   return (
     <div className={`text-[10px] leading-4 text-slate-500 ${className}`}>
-      <div className="mono">
-        v{info.version}
-        {commit ? ` · ${commit}` : ""}
-      </div>
+      <div className="mono">v{info.version}</div>
       {info.update_available && (
         <a
           href="https://github.com/moviemakr1620/blackstart#updates"
           className="text-amber hover:underline"
-          title={latest ? `main is at ${latest}` : "A newer commit is on GitHub"}
+          title="A newer commit is on GitHub"
         >
-          Update available{latest ? ` · ${latest}` : ""}
+          Update available
         </a>
       )}
     </div>

@@ -16,7 +16,7 @@ UPS-driven shutdown/restore controller ("playbook engine") for a homelab: Proxmo
 ## Version (keep in sync)
 - Source of truth: `__version__` in `backend/app/__init__.py` (exposed at `/api/version`, baked into the image by CI).
 - Also keep `frontend/package.json` `version` equal to it. Bump patch for fixes, minor for features, on every change.
-- The UI footer (`frontend/src/components/VersionFooter.tsx`) currently shows `v<version> · <commit>`. Jason's rule is **version only, no SHA**; when you touch that component, remove the commit part (and keep the "Update available" notice only if it still makes sense without showing a SHA).
+- The UI footer (`frontend/src/components/VersionFooter.tsx`) shows plain `vX.Y.Z` only, plus an **Update available** notice (no SHA) when GitHub's `main` is ahead.
 
 ## Release flow
 Push to `main` (or a `v*` tag) -> GitHub Actions `.github/workflows/docker-publish.yml` builds amd64+arm64 and pushes `ghcr.io/moviemakr1620/blackstart` tags `latest`, short SHA, and semver on tags -> Portainer/Dockhand pulls `:latest`. Verify with `gh run list --limit 3` / `gh run watch`. A docs-only push still publishes a new `:latest` with the same version number.

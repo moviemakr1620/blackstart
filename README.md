@@ -216,7 +216,7 @@ Do not give the Proxmox token `Sys.PowerMgmt` unless a playbook will shut the no
 
 ---
 
-The bottom left of the UI shows the app version and git commit. Docker images bake the commit in at build time; an LXC install reads it from the git checkout. If GitHub's `main` is ahead, it shows **Update available** (checked every 6 hours, silently skipped if you are offline).
+The bottom left of the UI shows the app version (for example `v1.0.1`). If GitHub's `main` is ahead, it shows **Update available** (checked every 6 hours, silently skipped if you are offline). The footer does not show a build number or commit SHA.
 
 ## Updates
 
