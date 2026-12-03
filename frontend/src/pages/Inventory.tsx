@@ -430,10 +430,10 @@ export function Inventory() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 space-y-6">
       <header>
         <div className="text-[11px] uppercase tracking-[0.22em] text-slate-500">Hosts and workloads</div>
-        <h1 className="text-2xl font-semibold">Inventory</h1>
+        <h1 className="text-xl sm:text-2xl font-semibold">Inventory</h1>
         <p className="text-sm text-slate-500 mt-1 max-w-3xl">
           A <strong className="text-slate-300">host</strong> is a machine Blackstart logs into (Proxmox, the NAS, a
           Docker box). A <strong className="text-slate-300">target</strong> is one thing on that machine — VM 204, the
@@ -975,69 +975,71 @@ export function Inventory() {
             {visibleTargets.length} of {targets.length}
           </div>
         </div>
-        <table className="w-full text-sm">
-          <thead className="text-left text-[11px] uppercase tracking-[0.16em] text-slate-500 bg-ink-900/60">
-            <tr>
-              <th className="px-4 py-3 sortable" onClick={() => toggleSort("name")}>
-                Target{sortKey === "name" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
-              </th>
-              <th className="sortable" onClick={() => toggleSort("kind")}>
-                Kind{sortKey === "kind" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
-              </th>
-              <th className="sortable" onClick={() => toggleSort("host")}>
-                Host{sortKey === "host" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
-              </th>
-              <th className="sortable" onClick={() => toggleSort("id")}>
-                Id{sortKey === "id" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
-              </th>
-              <th>Flags</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {visibleTargets.length === 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[40rem] text-sm">
+            <thead className="text-left text-[11px] uppercase tracking-[0.16em] text-slate-500 bg-ink-900/60">
               <tr>
-                <td className="px-4 py-6 text-slate-500" colSpan={6}>
-                  {targets.length === 0 ? "No targets yet. Add a host and click Discover." : "No targets match these filters."}
-                </td>
+                <th className="px-4 py-3 sortable" onClick={() => toggleSort("name")}>
+                  Target{sortKey === "name" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
+                </th>
+                <th className="sortable" onClick={() => toggleSort("kind")}>
+                  Kind{sortKey === "kind" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
+                </th>
+                <th className="sortable" onClick={() => toggleSort("host")}>
+                  Host{sortKey === "host" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
+                </th>
+                <th className="sortable" onClick={() => toggleSort("id")}>
+                  Id{sortKey === "id" ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
+                </th>
+                <th>Flags</th>
+                <th></th>
               </tr>
-            )}
-            {visibleTargets.map((t) => (
-              <tr key={t.id} className="border-t border-white/5">
-                <td className="px-4 py-3">
-                  <div>{t.name}</div>
-                  {t.notes && <div className="text-[11px] text-slate-500">{t.notes}</div>}
-                </td>
-                <td>{t.kind}</td>
-                <td className="text-slate-400">{t.host_name}</td>
-                <td className="mono text-xs">{t.external_id}</td>
-                <td>
-                  {t.critical && <span className="text-amber text-xs">critical</span>}
-                  {!t.enabled && <span className="text-slate-500 text-xs"> disabled</span>}
-                </td>
-                <td className="px-3 py-2">
-                  <div className="flex flex-wrap gap-1 justify-end">
-                    <button className="btn-ghost" onClick={() => editTarget(t)}>
-                      Edit
-                    </button>
-                    <button className="btn-ghost" onClick={() => toggleCritical(t)}>
-                      {t.critical ? "Unprotect" : "Protect"}
-                    </button>
-                    <button className="btn-ghost" onClick={() => act(t.id, guessStop(t), true)}>
-                      Dry stop
-                    </button>
-                    <button className="btn-ghost" onClick={() => act(t.id, guessStart(t), true)}>
-                      Dry start
-                    </button>
-                    <button className="btn-danger" onClick={() => requestDeleteTarget(t)}>
-                      Delete
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {visibleTargets.length === 0 && (
+                <tr>
+                  <td className="px-4 py-6 text-slate-500" colSpan={6}>
+                    {targets.length === 0 ? "No targets yet. Add a host and click Discover." : "No targets match these filters."}
+                  </td>
+                </tr>
+              )}
+              {visibleTargets.map((t) => (
+                <tr key={t.id} className="border-t border-white/5">
+                  <td className="px-4 py-3">
+                    <div>{t.name}</div>
+                    {t.notes && <div className="text-[11px] text-slate-500">{t.notes}</div>}
+                  </td>
+                  <td>{t.kind}</td>
+                  <td className="text-slate-400">{t.host_name}</td>
+                  <td className="mono text-xs">{t.external_id}</td>
+                  <td>
+                    {t.critical && <span className="text-amber text-xs">critical</span>}
+                    {!t.enabled && <span className="text-slate-500 text-xs"> disabled</span>}
+                  </td>
+                  <td className="px-3 py-2">
+                    <div className="flex flex-wrap gap-1 justify-end">
+                      <button className="btn-ghost" onClick={() => editTarget(t)}>
+                        Edit
+                      </button>
+                      <button className="btn-ghost" onClick={() => toggleCritical(t)}>
+                        {t.critical ? "Unprotect" : "Protect"}
+                      </button>
+                      <button className="btn-ghost" onClick={() => act(t.id, guessStop(t), true)}>
+                        Dry stop
+                      </button>
+                      <button className="btn-ghost" onClick={() => act(t.id, guessStart(t), true)}>
+                        Dry start
+                      </button>
+                      <button className="btn-danger" onClick={() => requestDeleteTarget(t)}>
+                        Delete
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
       {pendingDelete && (
         <ConfirmDialog

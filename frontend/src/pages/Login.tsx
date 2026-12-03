@@ -63,7 +63,7 @@ export function Login() {
           in the data folder (or the password you set in the environment). You will choose a new one after signing in.
         </p>
       </form>
-      <VersionFooter className="absolute left-4 bottom-4" />
+      <VersionFooter className="absolute left-4 bottom-4 right-4 sm:right-auto" />
     </div>
   );
 }

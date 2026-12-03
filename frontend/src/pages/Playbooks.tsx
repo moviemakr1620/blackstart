@@ -285,18 +285,18 @@ export function Playbooks() {
   }
 
   return (
-    <div className="p-6 space-y-5">
+    <div className="p-4 sm:p-6 space-y-5 min-w-0">
       <header className="flex flex-wrap justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <div className="text-[11px] uppercase tracking-[0.22em] text-slate-500">What happens, and when</div>
-          <h1 className="text-2xl font-semibold">Playbooks</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold">Playbooks</h1>
           <p className="text-sm text-slate-500 mt-1 max-w-2xl">
             Pick the UPS this playbook applies to. A step can target several containers, stacks, or guests at once.
             <strong className="text-slate-300"> Dry run</strong> logs what would happen.{" "}
             <strong className="text-slate-300">Run live</strong> actually calls hosts if live actions are on.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full sm:w-auto">
           <button className="btn-ghost" onClick={() => run(true)} disabled={!draft || busy}>
             <Play size={14} /> Dry run
           </button>
@@ -310,7 +310,7 @@ export function Playbooks() {
             <Trash2 size={14} /> Delete
           </button>
           <button
-            className="btn-ghost"
+            className="btn-ghost col-span-2 sm:col-span-1"
             onClick={async () => {
               try {
                 const kinds = new Set(["proxmox", "pbs", "docker", "synology", "k3s", "omv", "ssh"]);
@@ -326,17 +326,17 @@ export function Playbooks() {
           >
             Refresh inventory
           </button>
-          <button className="btn-primary" onClick={requestSave} disabled={!draft || busy}>
+          <button className="btn-primary col-span-2 sm:col-span-1" onClick={requestSave} disabled={!draft || busy}>
             Save playbook
           </button>
         </div>
       </header>
 
-      <div className="flex gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:w-auto">
         {(["shed", "restore"] as const).map((k) => (
           <button
             key={k}
-            className={`px-4 py-2 rounded-xl text-sm ${tab === k ? "bg-mint/15 text-mint" : "bg-white/5 text-slate-400"}`}
+            className={`min-h-11 px-4 rounded-xl text-sm ${tab === k ? "bg-mint/15 text-mint" : "bg-white/5 text-slate-400"}`}
             onClick={() => setTab(k)}
           >
             {k === "shed" ? "Load shed" : "Restore"}
@@ -344,13 +344,13 @@ export function Playbooks() {
         ))}
       </div>
 
-      <div className="grid lg:grid-cols-[260px_1fr] gap-5">
-        <aside className="space-y-2">
+      <div className="grid lg:grid-cols-[260px_1fr] gap-5 min-w-0">
+        <aside className="space-y-2 min-w-0">
           {list.map((p) => (
             <button
               key={p.id}
               onClick={() => select(p)}
-              className={`w-full text-left card p-4 ${activeId === p.id ? "ring-1 ring-mint/40" : ""}`}
+              className={`w-full text-left card p-4 min-w-0 ${activeId === p.id ? "ring-1 ring-mint/40" : ""}`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="font-medium">{p.name}</div>
@@ -373,10 +373,10 @@ export function Playbooks() {
         </aside>
 
         {draft && (
-          <section className="space-y-4">
-            <div className="card p-5 space-y-4">
-              <div className="flex flex-wrap items-end justify-between gap-4">
-                <label className="flex items-center gap-3 text-base normal-case tracking-normal text-slate-100">
+          <section className="space-y-4 min-w-0">
+            <div className="card p-5 space-y-4 min-w-0">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end justify-between gap-4">
+                <label className="flex items-center gap-3 min-h-11 text-base normal-case tracking-normal text-slate-100">
                   <input
                     type="checkbox"
                     className="h-5 w-5"
@@ -385,7 +385,7 @@ export function Playbooks() {
                   />
                   Active
                 </label>
-                <div className="space-y-1 min-w-[240px] flex-1">
+                <div className="space-y-1 w-full sm:min-w-[240px] sm:flex-1">
                   <label>This playbook applies to UPS</label>
                   <select
                     className="w-full text-base"
@@ -438,17 +438,17 @@ export function Playbooks() {
               const actionHelp = ACTIONS.find((a) => a.value === step.action.type)?.help;
               const triggerHelp = TRIGGERS.find((t) => t.value === tsel)?.help;
               return (
-                <article key={step.id ?? `new-${idx}`} className="card p-5 space-y-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <span className="mono text-xs text-slate-500">#{(idx + 1) * 10}</span>
+                <article key={step.id ?? `new-${idx}`} className="card p-5 space-y-4 min-w-0">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <span className="mono text-xs text-slate-500 shrink-0">#{(idx + 1) * 10}</span>
                       <input
-                        className="font-medium bg-transparent border-0 focus:ring-0 px-0"
+                        className="font-medium bg-transparent border-0 focus:ring-0 px-0 min-w-0 w-full"
                         value={step.name}
                         onChange={(e) => updateStep(idx, { name: e.target.value })}
                       />
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2 shrink-0">
                       <button className="btn-ghost" onClick={() => move(idx, -1)}>
                         Up
                       </button>
@@ -814,13 +814,13 @@ export function Playbooks() {
 
 function Ladder({ steps, kind }: { steps: PolicyStep[]; kind: string }) {
   return (
-    <div className="card p-4 overflow-x-auto">
+    <div className="card p-4 overflow-x-auto max-w-full min-w-0">
       <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500 mb-3">
         {kind === "shed" ? "Shed ladder" : "Restore sequence"}
       </div>
-      <div className="flex gap-3 min-w-max">
+      <div className="flex gap-3 w-max max-w-none">
         {steps.map((s, i) => (
-          <div key={s.id ?? i} className="w-44 rounded-xl bg-ink-900/80 p-3 border border-white/5">
+          <div key={s.id ?? i} className="w-44 shrink-0 rounded-xl bg-ink-900/80 p-3 border border-white/5">
             <div className="text-[10px] text-mint">
               {s.trigger.type === "battery_lte"
                 ? `≤ ${s.trigger.value}%`

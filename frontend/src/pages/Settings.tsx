@@ -174,22 +174,23 @@ export function Settings() {
     }
   }
 
-  if (!settings) return <div className="p-6">Loading…</div>;
+  if (!settings) return <div className="p-4 sm:p-6">Loading…</div>;
 
   return (
-    <div className="p-6 space-y-6 max-w-4xl">
+    <div className="p-4 sm:p-6 space-y-6 max-w-4xl">
       <header>
         <div className="text-[11px] uppercase tracking-[0.22em] text-slate-500">Safety and sources</div>
-        <h1 className="text-2xl font-semibold">Settings</h1>
+        <h1 className="text-xl sm:text-2xl font-semibold">Settings</h1>
       </header>
       {msg && <div className="text-sm text-mint">{msg}</div>}
       {err && <div className="text-sm text-rose">{err}</div>}
 
       <section className="card p-5 space-y-4">
         <h2 className="font-medium">Safety</h2>
-        <label className="flex items-center gap-3 text-sm normal-case tracking-normal">
+        <label className="flex items-start gap-3 py-1 text-sm normal-case tracking-normal cursor-pointer">
           <input
             type="checkbox"
+            className="mt-1 h-4 w-4"
             checked={settings.live_actions}
             onChange={(e) => saveSettings({ live_actions: e.target.checked })}
           />
@@ -209,6 +210,7 @@ export function Settings() {
           />
           Pause the engine (stop evaluating playbooks)
         </label>
+
         <div className="space-y-1 max-w-md">
           <label>Timezone</label>
           <select

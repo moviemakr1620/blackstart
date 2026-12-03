@@ -127,12 +127,14 @@ function RunPanel({ runId, title, onClose }: { runId: number; title: string; onC
         <div className="mono text-xs space-y-2 max-h-[50vh] overflow-auto">
           {!detail && <div className="text-slate-500">Loading run…</div>}
           {detail?.events.map((e) => (
-            <div key={e.id} className="grid grid-cols-[70px_50px_1fr] gap-2">
-              <span className="text-slate-500">{formatTime(e.ts, true)}</span>
-              <span className={e.level === "error" ? "text-rose" : e.level === "warn" ? "text-amber" : "text-mint"}>
-                {e.level}
-              </span>
-              <span>{e.message}</span>
+            <div key={e.id} className="flex flex-col gap-0.5 sm:grid sm:grid-cols-[70px_50px_1fr] sm:gap-2">
+              <div className="flex gap-2 sm:contents">
+                <span className="text-slate-500 shrink-0">{formatTime(e.ts, true)}</span>
+                <span className={e.level === "error" ? "text-rose" : e.level === "warn" ? "text-amber" : "text-mint"}>
+                  {e.level}
+                </span>
+              </div>
+              <span className="break-words">{e.message}</span>
             </div>
           ))}
         </div>

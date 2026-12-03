@@ -114,16 +114,18 @@ export function Dashboard() {
   }, [samples, view.charge]);
 
   return (
-    <div className="p-6 space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+    <div className="p-4 sm:p-6 space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
           <div className="text-[11px] uppercase tracking-[0.22em] text-slate-500">Control room</div>
-          <h1 className="text-2xl font-semibold">
+          <h1 className="text-xl sm:text-2xl font-semibold break-words">
             {view.model || view.source_name || "EcoFlow Delta 3 Plus"}
-            <span className="text-slate-500 font-normal text-base ml-3">{view.device || view.source_name}</span>
+            <span className="text-slate-500 font-normal text-sm sm:text-base block sm:inline sm:ml-3">
+              {view.device || view.source_name}
+            </span>
           </h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ModePill mode={mode} connected={Boolean(view.connected) && !view.error} />
           {settings && !settings.live_actions && (
             <span className="text-xs px-2 py-1 rounded-full bg-amber/15 text-amber border border-amber/30">
@@ -305,15 +307,17 @@ export function Dashboard() {
 
       <section className="card p-5">
         <h2 className="text-sm font-medium text-slate-300 mb-3">Live log</h2>
-        <div className="mono text-xs space-y-1 max-h-64 overflow-auto">
+        <div className="mono text-xs space-y-2 max-h-64 overflow-auto">
           {events.length === 0 && <div className="text-slate-500">Waiting for events…</div>}
           {events.map((e) => (
-            <div key={e.id} className="grid grid-cols-[150px_60px_1fr] gap-3">
-              <span className="text-slate-500">{formatDateTime(e.ts)}</span>
-              <span className={e.level === "error" ? "text-rose" : e.level === "warn" ? "text-amber" : "text-mint"}>
-                {e.level}
-              </span>
-              <span>{e.message}</span>
+            <div key={e.id} className="flex flex-col gap-0.5 sm:grid sm:grid-cols-[150px_60px_1fr] sm:gap-3">
+              <div className="flex gap-2 sm:contents">
+                <span className="text-slate-500 shrink-0">{formatDateTime(e.ts)}</span>
+                <span className={e.level === "error" ? "text-rose" : e.level === "warn" ? "text-amber" : "text-mint"}>
+                  {e.level}
+                </span>
+              </div>
+              <span className="break-words">{e.message}</span>
             </div>
           ))}
         </div>

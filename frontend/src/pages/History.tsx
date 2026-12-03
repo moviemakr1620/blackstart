@@ -55,13 +55,13 @@ export function History() {
   const empty = runs.length === 0 && episodes.length === 0;
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 space-y-6">
       <header className="flex flex-wrap justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <div className="text-[11px] uppercase tracking-[0.22em] text-slate-500">Outages and executions</div>
-          <h1 className="text-2xl font-semibold">History</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold">History</h1>
           <p className="text-sm text-slate-500 mt-1">
-            Dry runs, live runs, and real outages land here. Click a run on the left to see every step.
+            Dry runs, live runs, and real outages land here. Tap a run to see every step.
           </p>
         </div>
         <button className="btn-danger" onClick={() => setConfirmClear(true)} disabled={busy || empty}>
@@ -81,11 +81,11 @@ export function History() {
             </div>
           )}
           {episodes.map((e) => (
-            <div key={e.id} className="flex justify-between border-b border-white/5 py-2">
-              <div>
+            <div key={e.id} className="flex flex-col sm:flex-row sm:justify-between gap-1 border-b border-white/5 py-2">
+              <div className="break-words">
                 #{e.id} · {e.cause} · {e.status}
               </div>
-              <div className="text-slate-400">
+              <div className="text-slate-400 shrink-0">
                 {formatDateTime(e.started_at)}
                 {e.min_charge != null && <span className="ml-3">min {Math.round(e.min_charge)}%</span>}
               </div>
@@ -102,42 +102,44 @@ export function History() {
               here.
             </div>
           ) : (
-            <table className="w-full text-sm">
-              <thead className="text-left text-[11px] uppercase tracking-[0.16em] text-slate-500 bg-ink-900/60">
-                <tr>
-                  <th className="px-4 py-3">Run</th>
-                  <th>Kind</th>
-                  <th>Status</th>
-                  <th>When</th>
-                </tr>
-              </thead>
-              <tbody>
-                {runs.map((r) => (
-                  <tr
-                    key={r.id}
-                    className={`border-t border-white/5 cursor-pointer hover:bg-white/5 ${
-                      detail?.id === r.id ? "bg-white/5" : ""
-                    }`}
-                    onClick={() => openRun(r.id)}
-                  >
-                    <td className="px-4 py-3">
-                      #{r.id} {r.dry_run && <span className="text-amber text-xs">dry</span>}
-                    </td>
-                    <td>{r.kind}</td>
-                    <td className={r.status === "error" ? "text-rose" : r.status === "ok" ? "text-mint" : ""}>
-                      {r.status}
-                    </td>
-                    <td className="text-slate-400">{formatDateTime(r.started_at)}</td>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[28rem] text-sm">
+                <thead className="text-left text-[11px] uppercase tracking-[0.16em] text-slate-500 bg-ink-900/60">
+                  <tr>
+                    <th className="px-4 py-3">Run</th>
+                    <th>Kind</th>
+                    <th>Status</th>
+                    <th className="pr-4">When</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {runs.map((r) => (
+                    <tr
+                      key={r.id}
+                      className={`border-t border-white/5 cursor-pointer hover:bg-white/5 ${
+                        detail?.id === r.id ? "bg-white/5" : ""
+                      }`}
+                      onClick={() => openRun(r.id)}
+                    >
+                      <td className="px-4 py-3">
+                        #{r.id} {r.dry_run && <span className="text-amber text-xs">dry</span>}
+                      </td>
+                      <td>{r.kind}</td>
+                      <td className={r.status === "error" ? "text-rose" : r.status === "ok" ? "text-mint" : ""}>
+                        {r.status}
+                      </td>
+                      <td className="text-slate-400 pr-4 whitespace-nowrap">{formatDateTime(r.started_at)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
         <section className="card p-5">
           <h2 className="font-medium mb-3">{detail ? `Run #${detail.id}` : "No run selected"}</h2>
           <div className="mono text-xs space-y-2 max-h-[480px] overflow-auto">
-            {!detail && <div className="text-slate-500">Pick a run on the left.</div>}
+            {!detail && <div className="text-slate-500">Pick a run from the list.</div>}
             {detail?.events.map((e) => (
               <div key={e.id}>
                 <span className="text-slate-500">{formatTime(e.ts, true)} </span>
