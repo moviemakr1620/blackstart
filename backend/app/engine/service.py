@@ -263,6 +263,9 @@ class Engine:
 
         interval = min(max(2, s.poll_interval_sec or 5) for s in sources)
         stale_after = float(settings.get("ups_stale_alert_sec") or 60)
+        # Every network read happens first, before this tick writes anything, so a
+        # slow or hung UPS never leaves a database write lock open behind it.
+        reads: list[tuple[UpsSource, dict[str, Any]]] = []
         for src in sources:
             try:
                 snap = await self.read_one(session, src)
@@ -277,6 +280,8 @@ class Engine:
                     "source_name": src.name,
                     "source_kind": src.kind,
                 }
+            reads.append((src, snap))
+        for src, snap in reads:
             now = time.monotonic()
             self.snapshots[src.id] = snap
             await self._track_staleness(session, src, snap, now, stale_after)
@@ -298,10 +303,14 @@ class Engine:
                         raw_json=json.dumps(snap.get("raw") or {}, default=str)[:8000] if changed else "{}",
                     )
                 )
+        # Save the samples straight away: the write lock is then held for a moment, not
+        # for the rest of the tick (which may be slowed by other work on the event loop).
+        await session.commit()
 
         if now - self._last_housekeeping > HOUSEKEEPING_EVERY_SEC:
             self._last_housekeeping = now
             await self._housekeeping(session, settings)
+            await session.commit()
 
         primary_id = settings.get("primary_ups_id")
         ids = {s.id for s in sources}
@@ -339,6 +348,7 @@ class Engine:
                 continue
             bound = [p for p in policies if p.ups_source_id == src.id]
             await self._evaluate_source(session, settings, src.id, snap, bound, time.monotonic())
+            await session.commit()
         return interval
 
     async def _track_staleness(
@@ -368,6 +378,8 @@ class Engine:
     async def _alert(self, session: AsyncSession, message: str) -> None:
         log.warning(message)
         session.add(AuditLog(actor="engine", action="alert", detail=message[:2000]))
+        # Save the audit row now so the write lock is not held while the message is sent.
+        await session.commit()
         await bus.publish("engine.alert", {"message": message})
         try:
             await send_to_channels(session, message, title="Blackstart alert")
@@ -732,6 +744,8 @@ class Engine:
                     done[ident] = False
                     continue
                 await self._log(session, run, "info", f"Restore {label} via {inverse}")
+                # Release the write lock before the network call.
+                await session.commit()
                 try:
                     result = await execute_action(
                         session,
@@ -892,6 +906,9 @@ class Engine:
                                 "target": target.name if target else None,
                             },
                         )
+                    # Save the log rows first: the action may take minutes (network calls,
+                    # waits) and must not hold the database write lock while it runs.
+                    await session.commit()
                     try:
                         result = await asyncio.wait_for(
                             execute_action(

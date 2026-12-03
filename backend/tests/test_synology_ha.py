@@ -16,6 +16,7 @@ import app.engine.executor as executor
 from app.adapters.synology import SynologyAdapter, ha_payload_says_standalone, ha_role_and_state
 from app.engine.executor import ActionError, execute_action, synology_shutdown_plan
 from app.models import Host
+from app.security import encrypt_json
 
 AUTH_OK = {"success": True, "data": {"sid": "sid-123"}}
 NO_API = {"success": False, "error": {"code": 102}}
@@ -149,8 +150,25 @@ async def test_cluster_shutdown_default_keeps_standalone_fallback(monkeypatch: p
 
 
 class FakeSyn:
-    def __init__(self, log: list[tuple[str, str]], address: str, fail: set[str]) -> None:
-        self.log, self.address, self.fail = log, address, fail
+    timeout = 20.0
+
+    def __init__(
+        self,
+        log: list[tuple[str, str]],
+        address: str,
+        fail: set[str],
+        ha: dict[str, Any] | None = None,
+    ) -> None:
+        self.log, self.address, self.fail, self.ha = log, address, fail, ha
+
+    async def ha_info(self) -> dict[str, Any]:
+        # Read-only status call: kept out of the shutdown log on purpose.
+        if self.ha is None:
+            raise RuntimeError("HA status unavailable")
+        answer = self.ha.get(self.address, {"ha": False})
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
 
     async def shutdown_cluster(self, fallback_standalone: bool = True) -> dict[str, Any]:
         assert fallback_standalone is False, "executor must not let the adapter shut the active node alone"
@@ -166,11 +184,13 @@ class FakeSyn:
         return {"success": True}
 
 
-def patch_synology(monkeypatch: pytest.MonkeyPatch, fail: set[str] | None = None) -> list[tuple[str, str]]:
+def patch_synology(
+    monkeypatch: pytest.MonkeyPatch, fail: set[str] | None = None, ha: dict[str, Any] | None = None
+) -> list[tuple[str, str]]:
     log: list[tuple[str, str]] = []
 
     def factory(host: Host, address: str | None = None) -> FakeSyn:
-        return FakeSyn(log, address or host.address, fail or set())
+        return FakeSyn(log, address or host.address, fail or set(), ha)
 
     monkeypatch.setattr(executor, "synology_from", factory)
     return log
@@ -254,3 +274,168 @@ async def test_restore_wakes_both_ha_nodes_dry_run(monkeypatch: pytest.MonkeyPat
     host = nas({"ha": True, "mac": "00:11:32:00:00:01", "mac_passive": "00:11:32:00:00:02"})
     out = await run(host, atype="wol", dry_run=True)
     assert out["macs"] == ["00:11:32:00:00:01", "00:11:32:00:00:02"]
+
+
+# --- live role, split-brain / degraded ----------------------------------------
+
+CLUSTER = "192.0.2.20"
+NODE_1 = "192.0.2.21"
+NODE_2 = "192.0.2.22"
+SAVED = {"ha": True, "node_a": NODE_1, "node_b": NODE_2}  # node_a saved as active, node_b as passive
+
+
+def ha_answer(role: str | None, state: str = "normal") -> dict[str, Any]:
+    out: dict[str, Any] = {"ha": True, "api": "SYNO.Core.HA", "state": state}
+    if role:
+        out["role"] = role
+    return out
+
+
+def sent_notices(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    sent: list[str] = []
+
+    async def fake_send(session: Any, message: str, title: str = "", channel_id: Any = None) -> dict[str, Any]:
+        sent.append(message)
+        return {"sent": 1}
+
+    monkeypatch.setattr(executor, "send_to_channels", fake_send)
+    return sent
+
+
+async def test_live_role_orders_fallback_by_live_role(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Same as saved: node_a active, node_b passive.
+    log = patch_synology(
+        monkeypatch,
+        fail={"cluster"},
+        ha={CLUSTER: ha_answer("active"), NODE_1: ha_answer("active"), NODE_2: ha_answer("passive")},
+    )
+    out = await run(nas(SAVED))
+    assert [e for e in log if e[0] == "shutdown"] == [("shutdown", NODE_2), ("shutdown", NODE_1), ("shutdown", CLUSTER)]
+    assert out["role_source"] == "live"
+
+
+async def test_roles_swapped_since_saved_follow_the_live_role(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The saved config says node_a is active, but a failover happened: node_a is passive now.
+    log = patch_synology(
+        monkeypatch,
+        fail={"cluster"},
+        ha={CLUSTER: ha_answer("active"), NODE_1: ha_answer("passive"), NODE_2: ha_answer("active")},
+    )
+    out = await run(nas(SAVED))
+    assert [e for e in log if e[0] == "shutdown"] == [("shutdown", NODE_1), ("shutdown", NODE_2), ("shutdown", CLUSTER)]
+    assert out["role_source"] == "live"
+    assert "swapped" in out["warning"]
+
+
+async def test_unknown_live_role_falls_back_to_saved_order_with_warning(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # One node does not answer, so the roles cannot be trusted.
+    log = patch_synology(
+        monkeypatch,
+        fail={"cluster"},
+        ha={CLUSTER: ha_answer("active"), NODE_1: RuntimeError("timeout"), NODE_2: ha_answer("active")},
+    )
+    with caplog.at_level("WARNING"):
+        out = await run(nas(SAVED))
+    assert [e for e in log if e[0] == "shutdown"] == [("shutdown", NODE_2), ("shutdown", NODE_1), ("shutdown", CLUSTER)]
+    assert out["role_source"] == "saved"
+    assert "Could not read the live HA role" in out["warning"]
+    assert "saved node order" in caplog.text
+
+
+async def test_role_check_that_errors_entirely_uses_saved_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    log = patch_synology(monkeypatch, fail={"cluster"}, ha=None)
+    out = await run(nas(SAVED))
+    assert [e for e in log if e[0] == "shutdown"] == [("shutdown", NODE_2), ("shutdown", NODE_1), ("shutdown", CLUSTER)]
+    assert out["role_source"] == "saved"
+
+
+async def test_split_brain_shuts_down_normally_and_notifies(monkeypatch: pytest.MonkeyPatch) -> None:
+    sent = sent_notices(monkeypatch)
+    log = patch_synology(
+        monkeypatch,
+        ha={
+            CLUSTER: ha_answer("active", "split_brain"),
+            NODE_1: ha_answer("active", "split_brain"),
+            NODE_2: ha_answer("active", "split_brain"),
+        },
+    )
+    out = await run(nas(SAVED))
+    assert log[0] == ("cluster", CLUSTER)  # the normal shutdown still runs
+    assert len(sent) == 1 and "split-brain" in sent[0]
+    assert out["cluster_state"] == "split_brain"
+
+
+async def test_degraded_shuts_down_normally_and_notifies(monkeypatch: pytest.MonkeyPatch) -> None:
+    sent = sent_notices(monkeypatch)
+    log = patch_synology(
+        monkeypatch,
+        ha={CLUSTER: ha_answer("active", "degraded"), NODE_1: ha_answer("active", "degraded"), NODE_2: {"ha": False}},
+    )
+    await run(nas(SAVED))
+    assert log[0] == ("cluster", CLUSTER)
+    assert len(sent) == 1 and "degraded" in sent[0]
+
+
+async def test_healthy_cluster_sends_no_notice(monkeypatch: pytest.MonkeyPatch) -> None:
+    sent = sent_notices(monkeypatch)
+    patch_synology(
+        monkeypatch,
+        ha={CLUSTER: ha_answer("active"), NODE_1: ha_answer("active"), NODE_2: ha_answer("passive")},
+    )
+    await run(nas(SAVED))
+    assert sent == []
+
+
+async def test_failed_notice_does_not_stop_the_shutdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def broken(*a: Any, **k: Any) -> Any:
+        raise ActionError("No notification channels are turned on.")
+
+    monkeypatch.setattr(executor, "send_to_channels", broken)
+    log = patch_synology(monkeypatch, ha={CLUSTER: ha_answer("active", "degraded"), NODE_1: ha_answer("active")})
+    out = await run(nas(SAVED))
+    assert ("cluster", CLUSTER) in log
+    assert any("notify_failed" in n for n in out["steps"] if isinstance(n, dict))
+
+
+async def test_dry_run_shows_live_role_and_notice_without_sending(monkeypatch: pytest.MonkeyPatch) -> None:
+    sent = sent_notices(monkeypatch)
+    log = patch_synology(
+        monkeypatch,
+        ha={
+            CLUSTER: ha_answer("active", "split_brain"),
+            NODE_1: ha_answer("passive", "split_brain"),
+            NODE_2: ha_answer("active", "split_brain"),
+        },
+    )
+    host = nas(SAVED)
+    host.credentials_enc = encrypt_json({"username": "u", "password": "p"})
+    out = await run(host, dry_run=True)
+    plan = out["plan"]
+    assert log == [] and sent == []  # nothing shut down, nothing sent
+    assert plan["role_source"] == "live"
+    assert plan["roles"] == {NODE_1: "passive", NODE_2: "active"}
+    assert plan["cluster_state"] == "split_brain"
+    assert "split-brain" in plan["notify"]
+    assert [s["step"] for s in plan["steps"]] == [
+        "ha_cluster_api",
+        "passive_node_shutdown",
+        "active_node_shutdown",
+        "active_shutdown_if_cluster_api_failed",
+    ]
+    assert plan["steps"][1]["address"] == NODE_1
+
+
+async def test_dry_run_without_credentials_skips_the_role_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    patch_synology(monkeypatch, ha={CLUSTER: ha_answer("active")})
+    out = await run(nas(SAVED), dry_run=True)
+    assert "role_check" in out
+    assert out["plan"]["role_source"] == "saved"
+
+
+def test_plan_without_probe_keeps_saved_order() -> None:
+    plan = synology_shutdown_plan(nas(SAVED), None, "synology_shutdown")
+    assert plan["role_source"] == "saved"
+    assert [s["address"] for s in plan["steps"] if s["step"] == "passive_node_shutdown"] == [NODE_2, NODE_1]
+    assert "notify" not in plan

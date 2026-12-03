@@ -214,7 +214,7 @@ Do not give the Proxmox token `Sys.PowerMgmt` unless a playbook will shut the no
 | **omv** | 443 | Halt / reboot, Docker if SSH can |
 | **ssh** | 22 | Custom commands |
 
-**Synology High Availability.** Point the host at the cluster virtual IP, tick HA, and fill in both node MACs and the active and passive node IPs. On shutdown Blackstart asks the HA cluster API to power off the whole cluster, so the passive node does not take over. If that API does not answer, it shuts the passive node first and the active one last. Restore sends Wake-on-LAN to both MACs. Dry runs log this plan step by step.
+**Synology High Availability.** Point the host at the cluster virtual IP, tick HA, and fill in both node MACs and the active and passive node IPs. On shutdown Blackstart asks the HA cluster API to power off the whole cluster, so the passive node does not take over. If that API does not answer, it asks DSM which node is active and which is passive right now and shuts the passive node first and the active one last, so a failover since you saved the settings does not matter. If DSM cannot say, it falls back to the saved node order and logs a warning. If the cluster is split-brain or degraded, the shutdown goes ahead as normal and Blackstart also sends a notice through your notification channels. Restore sends Wake-on-LAN to both MACs. Dry runs log this plan step by step, including the live roles and the notice (read-only status calls only; nothing is shut down or sent).
 
 ---
 

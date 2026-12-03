@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,6 +20,8 @@ from app.models import EpisodeAction, Host, Target
 from app.netguard import check_host
 from app.redact import redact
 from app.security import SecretDecryptError, decrypt_json, decrypt_secret
+
+log = logging.getLogger(__name__)
 
 
 class ActionError(RuntimeError):
@@ -143,7 +146,70 @@ def is_synology_ha(host: Host | None, target: Target | None) -> bool:
     return any(bool(e.get("ha") or e.get("mac_passive") or e.get("node_a") or e.get("node_b")) for e in extras)
 
 
-def synology_shutdown_plan(host: Host, target: Target | None, atype: str) -> dict[str, Any]:
+HA_BAD_STATES = {"split_brain": "split-brain", "degraded": "degraded"}
+HA_PROBE_TIMEOUT_SEC = 8.0
+
+
+def ha_saved_nodes(host: Host, target: Target | None) -> list[str]:
+    """Node addresses in the saved order: passive first, then the node saved as active."""
+    extra = _extra(host)
+    if target:
+        extra = {**extra, **_extra(target)}
+    out: list[str] = []
+    for key in ("passive_address", "node_b", "node_a"):
+        addr = str(extra.get(key) or "").strip()
+        if addr and addr != host.address and addr not in out:
+            out.append(addr)
+    return out
+
+
+def has_synology_credentials(host: Host) -> bool:
+    try:
+        return bool(_creds(host).get("username"))
+    except ActionError:
+        return False
+
+
+async def synology_ha_probe(
+    host: Host, target: Target | None, *, timeout: float = HA_PROBE_TIMEOUT_SEC
+) -> dict[str, Any]:
+    """Ask DSM which node is active and passive right now, and how the cluster is doing.
+
+    Read-only. Asks the cluster address and each saved node address. Never raises:
+    a node that does not answer simply has no role in the result.
+    """
+    nodes = ha_saved_nodes(host, target)
+    addrs = [host.address, *nodes]
+
+    async def one(addr: str) -> tuple[str, dict[str, Any]]:
+        try:
+            adapter = synology_from(host, addr)
+            adapter.timeout = timeout
+            return addr, await asyncio.wait_for(adapter.ha_info(), timeout * 4)
+        except Exception as exc:  # noqa: BLE001
+            return addr, {"error": redact(str(exc)) or type(exc).__name__}
+
+    results = dict(await asyncio.gather(*(one(a) for a in addrs)))
+    roles = {a: (results[a].get("role") if results[a].get("ha") else None) for a in nodes}
+    states = {str(r.get("state")) for r in results.values() if r.get("ha") and r.get("state")}
+    state = "split_brain" if "split_brain" in states else "degraded" if "degraded" in states else (
+        "normal" if "normal" in states else (sorted(states)[0] if states else None)
+    )
+    errors = {a: r["error"] for a, r in results.items() if r.get("error")}
+    return {"roles": roles, "state": state, "errors": errors}
+
+
+def ha_notice(host: Host, state: str) -> str:
+    word = HA_BAD_STATES.get(state, state)
+    return (
+        f"Synology HA cluster '{host.name}' was {word} when Blackstart began shutting it down. "
+        "The shutdown went ahead as normal; check the cluster when power is back."
+    )
+
+
+def synology_shutdown_plan(
+    host: Host, target: Target | None, atype: str, probe: dict[str, Any] | None = None
+) -> dict[str, Any]:
     """The ordered shutdown plan for a Synology box or SHA cluster.
 
     Used for both live runs and dry runs, so the dry-run log shows exactly what
@@ -154,6 +220,11 @@ def synology_shutdown_plan(host: Host, target: Target | None, atype: str) -> dic
     passive node(s) first and the active/cluster address last; shutting the
     active node alone would hand the cluster to the passive one, which then
     keeps running on battery.
+
+    ``probe`` is the live answer from DSM (see ``synology_ha_probe``). When it
+    names the role of every saved node, that order wins over the saved
+    node_a/node_b. Otherwise the saved order is used and the plan says so.
+    A split-brain or degraded cluster still shuts down normally, with a notice.
     """
     extra = _extra(host)
     if target:
@@ -161,21 +232,46 @@ def synology_shutdown_plan(host: Host, target: Target | None, atype: str) -> dic
     ha = is_synology_ha(host, target) or atype == "synology_ha_shutdown"
     if not ha:
         return {"ha": False, "steps": [{"step": "dsm_shutdown", "address": host.address}]}
-    passive: list[str] = []
-    for key in ("passive_address", "node_b", "node_a"):
-        addr = str(extra.get(key) or "").strip()
-        if addr and addr != host.address and addr not in passive:
-            passive.append(addr)
+    nodes = ha_saved_nodes(host, target)
+    warnings: list[str] = []
+    roles: dict[str, Any] = dict((probe or {}).get("roles") or {})
+    live = bool(nodes) and all(roles.get(a) in {"active", "passive"} for a in nodes)
     steps: list[dict[str, Any]] = [{"step": "ha_cluster_api", "address": host.address}]
-    steps += [{"step": "passive_node_shutdown", "address": a} for a in passive]
+    if live:
+        for addr in [a for a in nodes if roles[a] == "passive"]:
+            steps.append({"step": "passive_node_shutdown", "address": addr, "role": "passive"})
+        for addr in [a for a in nodes if roles[a] == "active"]:
+            steps.append({"step": "active_node_shutdown", "address": addr, "role": "active"})
+        saved_active = str(extra.get("node_a") or "").strip()
+        if saved_active and roles.get(saved_active) == "passive":
+            warnings.append(
+                f"The nodes have swapped roles since they were saved ({saved_active} is passive now); "
+                "ordering by the live role."
+            )
+    else:
+        steps += [{"step": "passive_node_shutdown", "address": a} for a in nodes]
+        if probe is not None:
+            why = "; ".join(f"{a}: {e}" for a, e in (probe.get("errors") or {}).items()) or "no role in the answer"
+            warnings.append(
+                f"Could not read the live HA role ({why}). Using the saved node order: "
+                "passive address first, active last."
+            )
     steps.append({"step": "active_shutdown_if_cluster_api_failed", "address": host.address})
-    plan: dict[str, Any] = {"ha": True, "steps": steps}
+    plan: dict[str, Any] = {"ha": True, "steps": steps, "role_source": "live" if live else "saved"}
+    if probe is not None:
+        plan["roles"] = roles
+        plan["cluster_state"] = probe.get("state")
+        state = str(probe.get("state") or "")
+        if state in HA_BAD_STATES:
+            plan["notify"] = ha_notice(host, state)
     # The Inventory form saves the passive node's IP as node_b (node_a is the active node).
     if not (extra.get("passive_address") or extra.get("node_b")):
-        plan["warning"] = (
+        warnings.append(
             "No passive node IP is set. If the HA cluster API is unavailable, shutting the active node "
             "may hand the cluster to the passive one; add the passive node IP in Inventory."
         )
+    if warnings:
+        plan["warning"] = " ".join(warnings)
     return plan
 
 
@@ -415,7 +511,16 @@ async def execute_action(
             "live_disabled": not live and not dry_run,
         }
         if atype in {"synology_shutdown", "synology_ha_shutdown"} and host:
-            preview["plan"] = synology_shutdown_plan(host, target, atype)
+            probe = None
+            plan0 = synology_shutdown_plan(host, target, atype)
+            if plan0["ha"] and has_synology_credentials(host):
+                # Read-only look at the live roles, so the dry run shows what a live run would do.
+                probe = await synology_ha_probe(host, target)
+            elif plan0["ha"]:
+                preview["role_check"] = "skipped: no Synology credentials are saved for this host"
+            preview["plan"] = synology_shutdown_plan(host, target, atype, probe) if probe else plan0
+            if preview["plan"].get("notify"):
+                preview["plan"]["notify_step"] = "would send this through the notification channels"
         elif atype == "wol":
             macs = collect_macs(action, target, host)
             preview["macs"] = macs
@@ -565,7 +670,17 @@ async def execute_action(
             raise ActionError("Need a Synology host")
         plan = synology_shutdown_plan(host, target, atype)
         if plan["ha"]:
+            probe = await synology_ha_probe(host, target)
+            plan = synology_shutdown_plan(host, target, atype, probe)
+            if plan.get("warning"):
+                log.warning("Synology HA shutdown for '%s': %s", host.name, plan["warning"])
             notes: list[Any] = []
+            if plan.get("notify"):
+                # Shut down as normal; just tell the owner the cluster was not healthy.
+                try:
+                    notes.append({"notify": await send_to_channels(session, plan["notify"], title="Blackstart alert")})
+                except Exception as exc:  # noqa: BLE001
+                    notes.append({"notify_failed": redact(str(exc))})
             cluster_ok = False
             any_ok = False
             try:
@@ -573,9 +688,9 @@ async def execute_action(
                 cluster_ok = any_ok = True
             except Exception as exc:  # noqa: BLE001
                 notes.append({"cluster_api": redact(str(exc))})
-            # Passive node(s) first, so the passive cannot take over.
+            # Passive node(s) first, so the passive cannot take over; the active one after.
             for step in plan["steps"]:
-                if step["step"] != "passive_node_shutdown":
+                if step["step"] not in {"passive_node_shutdown", "active_node_shutdown"}:
                     continue
                 addr = step["address"]
                 try:
@@ -592,7 +707,7 @@ async def execute_action(
                     notes.append({"node": host.address, "error": redact(str(exc))})
             if not any_ok:
                 raise ActionError(f"Synology HA shutdown failed on every node: {json.dumps(notes, default=str)}")
-            result = {"ha": True, "steps": notes}
+            result = {"ha": True, "role_source": plan["role_source"], "cluster_state": plan.get("cluster_state"), "steps": notes}
             if plan.get("warning"):
                 result["warning"] = plan["warning"]
         else:
