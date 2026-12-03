@@ -22,10 +22,10 @@ export function ConfirmDialog({
           <div className={`text-[11px] uppercase tracking-[0.16em] ${danger ? "text-rose" : "text-amber"}`}>
             Confirm
           </div>
-          <h2 className="font-medium mt-1">{title}</h2>
+          <h2 className="font-medium mt-1 break-words">{title}</h2>
         </div>
-        <p className="text-sm text-slate-300 whitespace-pre-wrap">{body}</p>
-        <div className="flex justify-end gap-2">
+        <p className="text-sm text-slate-300 whitespace-pre-wrap break-words">{body}</p>
+        <div className="flex flex-wrap justify-end gap-2">
           <button className="btn-ghost" onClick={onCancel} disabled={busy}>
             Cancel
           </button>

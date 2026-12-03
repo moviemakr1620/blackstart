@@ -50,8 +50,10 @@ class SynologyAdapter:
             if resp.status_code >= 400:
                 raise RuntimeError(f"Synology {path} answered HTTP {resp.status_code}")
             data = resp.json()
-            if not data.get("success", True) and data.get("error"):
-                raise RuntimeError(f"Synology API error: {data.get('error')}")
+            # DSM marks failures with success=false; the error object is usually
+            # present but not always, and a bare failure must not read as success.
+            if isinstance(data, dict) and data.get("success") is False:
+                raise RuntimeError(f"Synology API error: {data.get('error') or 'unknown'}")
             return data
 
     async def login(self) -> str:
@@ -100,7 +102,13 @@ class SynologyAdapter:
         return await self._get("/webapi/entry.cgi", params)
 
     async def ha_info(self) -> dict[str, Any]:
-        """Best-effort SHA/HA detection. Never raises — empty dict if not a cluster."""
+        """Best-effort SHA/HA detection. Returns {"ha": False} if not a cluster.
+
+        A DSM that answers an HA API but says HA is not set up (the package is
+        installed on a single box) is not a cluster. When the payload names a
+        role (active/passive) or a cluster state (normal, degraded, split-brain)
+        they are passed through as ``role`` and ``state`` for display.
+        """
         await self.login()
         try:
             for api, method, version in (
@@ -112,13 +120,17 @@ class SynologyAdapter:
             ):
                 try:
                     data = await self._entry(api, method, version)
-                    payload = data.get("data") if isinstance(data, dict) else None
-                    if payload:
-                        return {"ha": True, "api": api, "info": payload}
-                    if data.get("success"):
-                        return {"ha": True, "api": api, "info": data}
                 except Exception:
                     continue
+                payload = data.get("data") if isinstance(data, dict) else None
+                if not payload and not (isinstance(data, dict) and data.get("success")):
+                    continue
+                if isinstance(payload, dict) and ha_payload_says_standalone(payload):
+                    return {"ha": False, "api": api}
+                out: dict[str, Any] = {"ha": True, "api": api, "info": payload or data}
+                if isinstance(payload, dict):
+                    out.update(ha_role_and_state(payload))
+                return out
             return {"ha": False}
         finally:
             await self.logout()
@@ -144,10 +156,14 @@ class SynologyAdapter:
         finally:
             await self.logout()
 
-    async def shutdown_cluster(self) -> dict[str, Any]:
+    async def shutdown_cluster(self, fallback_standalone: bool = True) -> dict[str, Any]:
         """
         Prefer SHA cluster shutdown so the passive node does not take over.
-        Falls back to a normal DSM shutdown of this address.
+
+        With ``fallback_standalone`` (the default) a plain DSM shutdown of this
+        address is the last attempt. The executor turns that off so it can shut
+        the passive node first and the active one last when no HA API answers,
+        because shutting the active node alone triggers a failover.
         """
         await self.login()
         attempts: list[tuple[str, str, int]] = [
@@ -156,8 +172,9 @@ class SynologyAdapter:
             ("SYNO.Core.HA", "shutdown", 1),
             ("SYNO.Core.HA", "shutdown_cluster", 1),
             ("SYNO.SHA.Cluster", "shutdown", 1),
-            ("SYNO.Core.System", "shutdown", 1),
         ]
+        if fallback_standalone:
+            attempts.append(("SYNO.Core.System", "shutdown", 1))
         last_error = "no HA shutdown method succeeded"
         try:
             for api, method, version in attempts:
@@ -228,3 +245,48 @@ class SynologyAdapter:
         except Exception:
             pass
         return items
+
+
+_FALSE_FLAGS = ("is_ha", "ha_enabled", "enabled", "is_cluster", "cluster_enabled", "ha")
+_STANDALONE_WORDS = {"standalone", "not_ha", "none", "single", "disabled", "unconfigured", "not_configured"}
+
+
+def _lower(value: Any) -> str:
+    return str(value).strip().lower().replace("-", "_").replace(" ", "_") if value is not None else ""
+
+
+def ha_payload_says_standalone(payload: dict[str, Any]) -> bool:
+    """True when an HA API answered but reports that no cluster is set up."""
+    for key in _FALSE_FLAGS:
+        if key in payload and payload[key] in (False, 0, "false", "0", "no"):
+            return True
+    for key in ("status", "state", "mode", "role", "cluster_status"):
+        if _lower(payload.get(key)) in _STANDALONE_WORDS:
+            return True
+    return False
+
+
+def ha_role_and_state(payload: dict[str, Any]) -> dict[str, Any]:
+    """Pull a role (active/passive) and a cluster state out of an HA payload."""
+    out: dict[str, Any] = {}
+    for key in ("role", "local_role", "server_role", "node_role"):
+        role = _lower(payload.get(key))
+        if role in {"active", "passive"}:
+            out["role"] = role
+            break
+    for key in ("status", "state", "cluster_status", "health"):
+        raw = _lower(payload.get(key))
+        if not raw:
+            continue
+        if "split" in raw:
+            out["state"] = "split_brain"
+        elif raw in {"normal", "healthy", "ok", "good"}:
+            out["state"] = "normal"
+        elif raw in {"degraded", "warning", "abnormal", "failover", "passive_offline", "not_ready"}:
+            out["state"] = "degraded"
+        else:
+            out["state"] = raw
+        break
+    if payload.get("split_brain") in (True, 1, "true"):
+        out["state"] = "split_brain"
+    return out

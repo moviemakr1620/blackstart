@@ -143,6 +143,42 @@ def is_synology_ha(host: Host | None, target: Target | None) -> bool:
     return any(bool(e.get("ha") or e.get("mac_passive") or e.get("node_a") or e.get("node_b")) for e in extras)
 
 
+def synology_shutdown_plan(host: Host, target: Target | None, atype: str) -> dict[str, Any]:
+    """The ordered shutdown plan for a Synology box or SHA cluster.
+
+    Used for both live runs and dry runs, so the dry-run log shows exactly what
+    a live run would do.
+
+    HA cluster: ask the HA-aware cluster API on the cluster address first, which
+    powers off both nodes without a failover. If no HA API answers, shut the
+    passive node(s) first and the active/cluster address last; shutting the
+    active node alone would hand the cluster to the passive one, which then
+    keeps running on battery.
+    """
+    extra = _extra(host)
+    if target:
+        extra = {**extra, **_extra(target)}
+    ha = is_synology_ha(host, target) or atype == "synology_ha_shutdown"
+    if not ha:
+        return {"ha": False, "steps": [{"step": "dsm_shutdown", "address": host.address}]}
+    passive: list[str] = []
+    for key in ("passive_address", "node_b", "node_a"):
+        addr = str(extra.get(key) or "").strip()
+        if addr and addr != host.address and addr not in passive:
+            passive.append(addr)
+    steps: list[dict[str, Any]] = [{"step": "ha_cluster_api", "address": host.address}]
+    steps += [{"step": "passive_node_shutdown", "address": a} for a in passive]
+    steps.append({"step": "active_shutdown_if_cluster_api_failed", "address": host.address})
+    plan: dict[str, Any] = {"ha": True, "steps": steps}
+    # The Inventory form saves the passive node's IP as node_b (node_a is the active node).
+    if not (extra.get("passive_address") or extra.get("node_b")):
+        plan["warning"] = (
+            "No passive node IP is set. If the HA cluster API is unavailable, shutting the active node "
+            "may hand the cluster to the passive one; add the passive node IP in Inventory."
+        )
+    return plan
+
+
 def uses_ssh_docker(host: Host) -> bool:
     extra = _extra(host)
     access = str(extra.get("access") or extra.get("method") or "").lower()
@@ -372,12 +408,20 @@ async def execute_action(
         return {"skipped": True, "reason": f"protected critical host '{host.name}'"}
 
     if dry_run or not live:
-        return {
+        preview: dict[str, Any] = {
             "dry_run": True,
             "would": atype,
             "target": target.name if target else None,
             "live_disabled": not live and not dry_run,
         }
+        if atype in {"synology_shutdown", "synology_ha_shutdown"} and host:
+            preview["plan"] = synology_shutdown_plan(host, target, atype)
+        elif atype == "wol":
+            macs = collect_macs(action, target, host)
+            preview["macs"] = macs
+            if not macs:
+                preview["warning"] = "No MAC address set; a live run would fail."
+        return preview
 
     result: dict[str, Any]
     if atype == "notify":
@@ -519,26 +563,38 @@ async def execute_action(
     elif atype in {"synology_shutdown", "synology_ha_shutdown"}:
         if not host:
             raise ActionError("Need a Synology host")
-        extra = _extra(host)
-        if target:
-            extra = {**extra, **_extra(target)}
-        ha = is_synology_ha(host, target) or atype == "synology_ha_shutdown"
-        if ha:
+        plan = synology_shutdown_plan(host, target, atype)
+        if plan["ha"]:
             notes: list[Any] = []
+            cluster_ok = False
+            any_ok = False
             try:
-                notes.append(await synology_from(host).shutdown_cluster())
+                notes.append(await synology_from(host).shutdown_cluster(fallback_standalone=False))
+                cluster_ok = any_ok = True
             except Exception as exc:  # noqa: BLE001
-                notes.append({"cluster_api": str(exc)})
-            # Physical nodes: shut both so the passive cannot take over.
-            for key in ("node_a", "node_b", "passive_address"):
-                addr = extra.get(key)
-                if not addr or str(addr) == host.address:
+                notes.append({"cluster_api": redact(str(exc))})
+            # Passive node(s) first, so the passive cannot take over.
+            for step in plan["steps"]:
+                if step["step"] != "passive_node_shutdown":
                     continue
+                addr = step["address"]
                 try:
-                    notes.append({"node": addr, "data": await synology_from(host, str(addr)).shutdown()})
+                    notes.append({"node": addr, "data": await synology_from(host, addr).shutdown()})
+                    any_ok = True
                 except Exception as exc:  # noqa: BLE001
-                    notes.append({"node": addr, "error": str(exc)})
+                    notes.append({"node": addr, "error": redact(str(exc))})
+            # Active / cluster address last, only when the cluster API did not do it.
+            if not cluster_ok:
+                try:
+                    notes.append({"node": host.address, "data": await synology_from(host).shutdown()})
+                    any_ok = True
+                except Exception as exc:  # noqa: BLE001
+                    notes.append({"node": host.address, "error": redact(str(exc))})
+            if not any_ok:
+                raise ActionError(f"Synology HA shutdown failed on every node: {json.dumps(notes, default=str)}")
             result = {"ha": True, "steps": notes}
+            if plan.get("warning"):
+                result["warning"] = plan["warning"]
         else:
             result = {"data": await synology_from(host).shutdown()}
     elif atype in {"synology_start_container", "synology_stop_container"}:

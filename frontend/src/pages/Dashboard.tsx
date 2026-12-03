@@ -114,7 +114,7 @@ export function Dashboard() {
   }, [samples, view.charge]);
 
   return (
-    <div className="p-4 sm:p-6 space-y-6">
+    <div className="p-4 sm:p-6 space-y-6 min-w-0">
       <header className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
         <div className="min-w-0">
           <div className="text-[11px] uppercase tracking-[0.22em] text-slate-500">Control room</div>
@@ -147,7 +147,7 @@ export function Dashboard() {
       </header>
 
       {fleet.length > 1 && (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 min-w-0 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {fleet.map((s) => {
             const active = (selectedId ?? ups.primary_id ?? ups.source_id) === s.source_id;
             return (
@@ -184,11 +184,11 @@ export function Dashboard() {
         </div>
       )}
 
-      <div className="grid xl:grid-cols-[280px_1fr_320px] gap-5">
-        <section className="card p-5">
+      <div className="grid grid-cols-1 min-w-0 xl:grid-cols-[280px_1fr_320px] gap-5">
+        <section className="card p-5 min-w-0">
           <BatteryRing charge={view.charge} onBattery={onBattery} />
           <div className="text-center text-sm text-slate-400 -mt-2">{statusLabel(view.status, onBattery)}</div>
-          <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+          <div className="mt-4 grid grid-cols-2 gap-3 text-sm min-w-0">
             <Stat label="Runtime" value={formatRuntime(view.runtime_sec)} />
             <Stat
               label="Output"
@@ -217,12 +217,12 @@ export function Dashboard() {
           )}
         </section>
 
-        <section className="card p-5 min-h-[340px]">
-          <div className="flex justify-between items-center mb-3">
-            <h2 className="text-sm font-medium text-slate-300">Charge · last 12 hours</h2>
-            <span className="text-[11px] text-slate-500 mono">{view.status_raw || "—"}</span>
+        <section className="card p-5 min-h-[340px] min-w-0 overflow-hidden">
+          <div className="flex justify-between items-center gap-2 mb-3 min-w-0">
+            <h2 className="text-sm font-medium text-slate-300 shrink-0">Charge · last 12 hours</h2>
+            <span className="text-[11px] text-slate-500 mono truncate min-w-0">{view.status_raw || "—"}</span>
           </div>
-          <div className="h-64 relative">
+          <div className="h-64 relative min-w-0">
             {chart.length < 2 ? (
               <div className="absolute inset-0 grid place-items-center text-sm text-slate-500">
                 Collecting charge samples…
@@ -282,7 +282,7 @@ export function Dashboard() {
           )}
         </section>
 
-        <section className="card p-5">
+        <section className="card p-5 min-w-0">
           <h2 className="text-sm font-medium text-slate-300 mb-3">
             {onBattery ? "Armed shed steps" : "Armed restore steps"}
           </h2>
@@ -290,9 +290,9 @@ export function Dashboard() {
             {nextSteps.length === 0 && <li className="text-sm text-slate-500">No enabled playbook steps.</li>}
             {nextSteps.map((s) => (
               <li key={`${s.playbook}-${s.id}`} className="text-sm">
-                <div className="flex justify-between gap-2">
-                  <span>{s.name}</span>
-                  <span className="mono text-[11px] text-slate-500">
+                <div className="flex justify-between gap-2 min-w-0">
+                  <span className="min-w-0 break-words">{s.name}</span>
+                  <span className="mono text-[11px] text-slate-500 shrink-0">
                     {describeTrigger(s.trigger)}
                   </span>
                 </div>
@@ -307,7 +307,7 @@ export function Dashboard() {
 
       <section className="card p-5">
         <h2 className="text-sm font-medium text-slate-300 mb-3">Live log</h2>
-        <div className="mono text-xs space-y-2 max-h-64 overflow-auto">
+        <div className="mono text-xs space-y-2 max-h-64 overflow-y-auto overflow-x-hidden">
           {events.length === 0 && <div className="text-slate-500">Waiting for events…</div>}
           {events.map((e) => (
             <div key={e.id} className="flex flex-col gap-0.5 sm:grid sm:grid-cols-[150px_60px_1fr] sm:gap-3">

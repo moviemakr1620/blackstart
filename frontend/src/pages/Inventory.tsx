@@ -429,8 +429,33 @@ export function Inventory() {
     }
   }
 
+  function targetActions(t: Target) {
+    return (
+      <>
+        <button className="btn-ghost" onClick={() => editTarget(t)}>
+          Edit
+        </button>
+        <button className="btn-ghost" onClick={() => toggleCritical(t)}>
+          {t.critical ? "Unprotect" : "Protect"}
+        </button>
+        <button className="btn-ghost" onClick={() => act(t.id, guessStop(t), true)}>
+          Dry stop
+        </button>
+        <button className="btn-ghost" onClick={() => act(t.id, guessStart(t), true)}>
+          Dry start
+        </button>
+        <button className="btn-danger" onClick={() => requestDeleteTarget(t)}>
+          Delete
+        </button>
+      </>
+    );
+  }
+
+  const emptyTargets =
+    targets.length === 0 ? "No targets yet. Add a host and click Discover." : "No targets match these filters.";
+
   return (
-    <div className="p-4 sm:p-6 space-y-6">
+    <div className="p-4 sm:p-6 space-y-6 min-w-0">
       <header>
         <div className="text-[11px] uppercase tracking-[0.22em] text-slate-500">Hosts and workloads</div>
         <h1 className="text-xl sm:text-2xl font-semibold">Inventory</h1>
@@ -479,7 +504,7 @@ export function Inventory() {
             <X size={14} /> Close
           </button>
         </div>
-        <div className="grid md:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 min-w-0 md:grid-cols-4 gap-3">
           <div className="space-y-1">
             <label>Name</label>
             <input className="w-full" value={hostForm.name} onChange={(e) => setHostForm({ ...hostForm, name: e.target.value })} />
@@ -574,7 +599,7 @@ export function Inventory() {
               Address should be the <strong>cluster virtual IP</strong>. Tick HA so shutdown uses the cluster API (and
               both nodes if you fill physical IPs), and Wake on LAN sends a packet to each MAC.
             </p>
-            <div className="grid md:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 min-w-0 md:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label>{hostForm.ha ? "Active node MAC" : "MAC (for WOL)"}</label>
                 <input className="w-full" value={hostForm.mac} onChange={(e) => setHostForm({ ...hostForm, mac: e.target.value })} />
@@ -632,7 +657,7 @@ export function Inventory() {
           </div>
         )}
         {(hostForm.kind === "proxmox" || hostForm.kind === "pbs") ? (
-          <div className="grid md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 min-w-0 md:grid-cols-2 gap-3">
             <KeptField
               label={<>API token id ({hostForm.kind === "pbs" ? "user@pbs!name or user@pam!name" : "user@pam!name"})</>}
               type="text"
@@ -655,7 +680,7 @@ export function Inventory() {
             />
           </div>
         ) : (
-          <div className="grid md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 min-w-0 md:grid-cols-2 gap-3">
             <KeptField
               label="Username"
               type="text"
@@ -716,7 +741,7 @@ export function Inventory() {
           </div>
         )}
         {["proxmox", "pbs", "synology", "omv"].includes(hostForm.kind) && (
-          <div className="grid md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 min-w-0 md:grid-cols-2 gap-3">
             {(["omv", "synology"].includes(hostForm.kind) &&
               (!hostForm.https || hostForm.address.trim().toLowerCase().startsWith("http://"))) ? (
               <div className="md:col-span-2 space-y-1">
@@ -823,17 +848,17 @@ export function Inventory() {
       </section>
       )}
 
-      <section className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+      <section className="grid grid-cols-1 min-w-0 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {hosts.map((h) => (
           <article key={h.id} className="card p-4 space-y-2">
-            <div className="flex justify-between">
-              <div>
-                <div className="font-medium">{h.name}</div>
-                <div className="text-xs text-slate-500 mono">
+            <div className="flex justify-between gap-2 min-w-0">
+              <div className="min-w-0">
+                <div className="font-medium break-words">{h.name}</div>
+                <div className="text-xs text-slate-500 mono break-all">
                   {h.kind} · {h.address}:{h.port}
                 </div>
               </div>
-              <span className={`text-[11px] ${h.last_error ? "text-rose" : "text-mint"}`}>
+              <span className={`text-[11px] shrink-0 ${h.last_error ? "text-rose" : "text-mint"}`}>
                 {h.last_error ? "error" : h.last_ok_at ? "ok" : "idle"}
               </span>
             </div>
@@ -882,7 +907,7 @@ export function Inventory() {
             <X size={14} /> Close
           </button>
         </div>
-        <div className="grid md:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 min-w-0 md:grid-cols-4 gap-3">
           <div className="space-y-1">
             <label>Name</label>
             <input className="w-full" value={targetForm.name} onChange={(e) => setTargetForm({ ...targetForm, name: e.target.value })} />
@@ -935,8 +960,8 @@ export function Inventory() {
       )}
 
       <section className="card overflow-hidden">
-        <div className="flex flex-wrap items-end gap-3 p-4 border-b border-white/5">
-          <div className="space-y-1 flex-1 min-w-[180px]">
+        <div className="flex flex-col gap-3 p-4 border-b border-white/5 sm:flex-row sm:flex-wrap sm:items-end">
+          <div className="space-y-1 w-full sm:flex-1 sm:min-w-[180px] sm:w-auto">
             <label>Filter</label>
             <input
               className="w-full"
@@ -945,7 +970,7 @@ export function Inventory() {
               onChange={(e) => setTargetQuery(e.target.value)}
             />
           </div>
-          <div className="space-y-1 min-w-[160px]">
+          <div className="space-y-1 w-full sm:w-auto sm:min-w-[160px]">
             <label>Host</label>
             <select
               className="w-full"
@@ -960,7 +985,7 @@ export function Inventory() {
               ))}
             </select>
           </div>
-          <div className="space-y-1 min-w-[140px]">
+          <div className="space-y-1 w-full sm:w-auto sm:min-w-[140px]">
             <label>Kind</label>
             <select className="w-full" value={kindFilter} onChange={(e) => setKindFilter(e.target.value)}>
               <option value="all">All kinds</option>
@@ -975,7 +1000,36 @@ export function Inventory() {
             {visibleTargets.length} of {targets.length}
           </div>
         </div>
-        <div className="overflow-x-auto">
+        <div className="lg:hidden p-4 space-y-3">
+          {visibleTargets.length === 0 && (
+            <div className="rounded-xl bg-ink-900/80 border border-white/5 px-4 py-6 text-sm text-slate-500">
+              {emptyTargets}
+            </div>
+          )}
+          {visibleTargets.map((t) => (
+            <article key={t.id} className="rounded-xl bg-ink-900/80 border border-white/5 p-4 space-y-3">
+              <div>
+                <div className="font-medium break-words">{t.name}</div>
+                {t.notes && <div className="text-[11px] text-slate-500 break-words">{t.notes}</div>}
+              </div>
+              <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+                <dt className="text-[11px] uppercase tracking-[0.16em] text-slate-500">Kind</dt>
+                <dd className="break-words">{t.kind}</dd>
+                <dt className="text-[11px] uppercase tracking-[0.16em] text-slate-500">Host</dt>
+                <dd className="text-slate-400 break-words">{t.host_name}</dd>
+                <dt className="text-[11px] uppercase tracking-[0.16em] text-slate-500">Id</dt>
+                <dd className="mono text-xs break-all">{t.external_id}</dd>
+                <dt className="text-[11px] uppercase tracking-[0.16em] text-slate-500">Flags</dt>
+                <dd>
+                  {t.critical && <span className="text-amber text-xs">critical</span>}
+                  {!t.enabled && <span className="text-slate-500 text-xs"> disabled</span>}
+                </dd>
+              </dl>
+              <div className="flex flex-wrap gap-2">{targetActions(t)}</div>
+            </article>
+          ))}
+        </div>
+        <div className="hidden lg:block overflow-x-auto">
           <table className="w-full min-w-[40rem] text-sm">
             <thead className="text-left text-[11px] uppercase tracking-[0.16em] text-slate-500 bg-ink-900/60">
               <tr>
@@ -999,7 +1053,7 @@ export function Inventory() {
               {visibleTargets.length === 0 && (
                 <tr>
                   <td className="px-4 py-6 text-slate-500" colSpan={6}>
-                    {targets.length === 0 ? "No targets yet. Add a host and click Discover." : "No targets match these filters."}
+                    {emptyTargets}
                   </td>
                 </tr>
               )}
@@ -1017,23 +1071,7 @@ export function Inventory() {
                     {!t.enabled && <span className="text-slate-500 text-xs"> disabled</span>}
                   </td>
                   <td className="px-3 py-2">
-                    <div className="flex flex-wrap gap-1 justify-end">
-                      <button className="btn-ghost" onClick={() => editTarget(t)}>
-                        Edit
-                      </button>
-                      <button className="btn-ghost" onClick={() => toggleCritical(t)}>
-                        {t.critical ? "Unprotect" : "Protect"}
-                      </button>
-                      <button className="btn-ghost" onClick={() => act(t.id, guessStop(t), true)}>
-                        Dry stop
-                      </button>
-                      <button className="btn-ghost" onClick={() => act(t.id, guessStart(t), true)}>
-                        Dry start
-                      </button>
-                      <button className="btn-danger" onClick={() => requestDeleteTarget(t)}>
-                        Delete
-                      </button>
-                    </div>
+                    <div className="flex flex-wrap gap-1 justify-end">{targetActions(t)}</div>
                   </td>
                 </tr>
               ))}

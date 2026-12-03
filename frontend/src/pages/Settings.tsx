@@ -177,7 +177,7 @@ export function Settings() {
   if (!settings) return <div className="p-4 sm:p-6">Loading…</div>;
 
   return (
-    <div className="p-4 sm:p-6 space-y-6 max-w-4xl">
+    <div className="p-4 sm:p-6 space-y-6 max-w-4xl min-w-0">
       <header>
         <div className="text-[11px] uppercase tracking-[0.22em] text-slate-500">Safety and sources</div>
         <h1 className="text-xl sm:text-2xl font-semibold">Settings</h1>
@@ -250,7 +250,7 @@ export function Settings() {
           />
           Never stop targets marked critical (peanut, blackstart, DNS…)
         </label>
-        <div className="grid md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 min-w-0 md:grid-cols-2 gap-3">
           <div className="space-y-1">
             <label>Default shed hold (seconds)</label>
             <input
@@ -322,19 +322,19 @@ export function Settings() {
         <div className="space-y-2">
           {channels.length === 0 && <div className="text-sm text-slate-500">No channels yet.</div>}
           {channels.map((ch) => (
-            <div key={ch.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-ink-900/70 px-3 py-2">
-              <div>
-                <div className="text-sm">
+            <div key={ch.id} className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between rounded-xl bg-ink-900/70 px-3 py-2">
+              <div className="min-w-0">
+                <div className="text-sm break-words">
                   {ch.name} <span className="text-slate-500">({ch.kind})</span>
                   {!ch.enabled && <span className="text-amber text-xs ml-2">off</span>}
                 </div>
-                <div className="text-[11px] text-slate-500 mono truncate max-w-md">
+                <div className="text-[11px] text-slate-500 mono truncate max-w-full sm:max-w-md">
                   {ch.url_hint || "—"}
                   {ch.topic ? ` · ${ch.topic}` : ""}
                 </div>
-                {ch.error && <div className="text-[11px] text-rose">{ch.error}</div>}
+                {ch.error && <div className="text-[11px] text-rose break-words">{ch.error}</div>}
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <button
                   className="btn-ghost"
                   onClick={() => {
@@ -376,7 +376,7 @@ export function Settings() {
         <div className="text-sm text-slate-300">
           {editingChannelId ? `Editing channel #${editingChannelId}` : "Add a channel"}
         </div>
-        <div className="grid md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 min-w-0 md:grid-cols-3 gap-3">
           <div className="space-y-1">
             <label>Name</label>
             <input className="w-full" value={chForm.name} onChange={(e) => setChForm({ ...chForm, name: e.target.value })} />
@@ -428,7 +428,7 @@ export function Settings() {
             Enabled
           </label>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             className="btn-primary"
             onClick={async () => {
@@ -476,9 +476,9 @@ export function Settings() {
         </p>
         <div className="space-y-2">
           {sources.map((s) => (
-            <div key={s.id} className="flex items-start gap-3 rounded-xl bg-ink-900/70 px-3 py-2">
-              <div className="min-w-0 flex-1">
-                <div className="text-sm">
+            <div key={s.id} className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3 rounded-xl bg-ink-900/70 px-3 py-2">
+              <div className="min-w-0 sm:flex-1">
+                <div className="text-sm break-words">
                   {s.name} <span className="text-slate-500">({s.kind})</span>
                   {s.enabled && <span className="text-mint text-xs ml-2">on</span>}
                   {s.username && <span className="text-slate-500 text-xs ml-2">user {s.username}</span>}
@@ -491,7 +491,7 @@ export function Settings() {
                   {s.base_url || `${s.host}:${s.port}`} · {s.device_name || "(auto)"}
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2 shrink-0 justify-end">
+              <div className="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end">
                 <button className="btn-ghost" onClick={() => editSource(s)}>
                   Edit
                 </button>
@@ -512,7 +512,7 @@ export function Settings() {
           ))}
         </div>
         <div className="text-sm text-slate-300">{editingId ? `Editing source #${editingId}` : "Add a new source"}</div>
-        <div className="grid md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 min-w-0 md:grid-cols-3 gap-3">
           <div className="space-y-1">
             <label>Name</label>
             <input className="w-full" value={src.name} onChange={(e) => setSrc({ ...src, name: e.target.value })} />
@@ -564,7 +564,7 @@ export function Settings() {
             Enable this source
           </label>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button className="btn-primary" onClick={saveSource}>
             {editingId ? "Save changes" : "Add UPS source"}
           </button>
@@ -578,7 +578,7 @@ export function Settings() {
 
       <section className="card p-5 space-y-3">
         <h2 className="font-medium">Change password</h2>
-        <div className="grid md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 min-w-0 md:grid-cols-2 gap-3">
           <input
             type="password"
             placeholder="Current"

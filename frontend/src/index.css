@@ -28,7 +28,7 @@ body {
 input,
 select,
 textarea {
-  @apply bg-ink-900 border border-ink-600 rounded-lg px-3 py-2 text-sm text-slate-100 outline-none focus:border-mint/70 focus:ring-1 focus:ring-mint/40;
+  @apply max-w-full bg-ink-900 border border-ink-600 rounded-lg px-3 py-2 text-sm text-slate-100 outline-none focus:border-mint/70 focus:ring-1 focus:ring-mint/40;
 }
 
 label {

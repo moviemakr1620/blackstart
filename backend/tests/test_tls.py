@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ssl
+import sys
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -172,7 +173,8 @@ def test_default_context_is_not_used_so_strict_flags_dont_reject_lab_ca():
     if hasattr(ssl, "VERIFY_X509_PARTIAL_CHAIN"):
         assert ctx.verify_flags & ssl.VERIFY_X509_PARTIAL_CHAIN
     # The 3.13-style default context would reject this CA (missing AKID).
-    if hasattr(ssl, "VERIFY_X509_STRICT"):
+    # Python 3.12 does not turn VERIFY_X509_STRICT on by default, so only check there.
+    if hasattr(ssl, "VERIFY_X509_STRICT") and sys.version_info >= (3, 13):
         default = ssl.create_default_context(cadata=ca)
         assert default.verify_flags & ssl.VERIFY_X509_STRICT
 

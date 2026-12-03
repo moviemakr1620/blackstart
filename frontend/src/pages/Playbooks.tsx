@@ -37,7 +37,7 @@ function NameListField({
       {values.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mb-2">
           {values.map((name) => (
-            <span key={name} className="inline-flex items-center gap-1 rounded-full bg-mint/10 text-mint border border-mint/25 px-2 py-0.5 text-xs">
+            <span key={name} className="inline-flex items-center gap-1 max-w-full break-all rounded-full bg-mint/10 text-mint border border-mint/25 px-2 py-0.5 text-xs">
               {name}
               <button type="button" onClick={() => onChange(values.filter((v) => v !== name))}>
                 ×
@@ -344,7 +344,7 @@ export function Playbooks() {
         ))}
       </div>
 
-      <div className="grid lg:grid-cols-[260px_1fr] gap-5 min-w-0">
+      <div className="grid grid-cols-1 min-w-0 lg:grid-cols-[260px_1fr] gap-5">
         <aside className="space-y-2 min-w-0">
           {list.map((p) => (
             <button
@@ -352,9 +352,9 @@ export function Playbooks() {
               onClick={() => select(p)}
               className={`w-full text-left card p-4 min-w-0 ${activeId === p.id ? "ring-1 ring-mint/40" : ""}`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <div className="font-medium">{p.name}</div>
-                <span className={`text-[10px] px-2 py-0.5 rounded-full ${p.enabled ? "bg-mint/15 text-mint" : "bg-white/5 text-slate-500"}`}>
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <div className="font-medium break-words min-w-0">{p.name}</div>
+                <span className={`shrink-0 text-[10px] px-2 py-0.5 rounded-full ${p.enabled ? "bg-mint/15 text-mint" : "bg-white/5 text-slate-500"}`}>
                   {p.enabled ? "ACTIVE" : "off"}
                 </span>
               </div>
@@ -405,7 +405,7 @@ export function Playbooks() {
                   </select>
                 </div>
               </div>
-              <div className="grid md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 min-w-0 md:grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label>Name</label>
                   <input className="w-full" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
@@ -464,7 +464,7 @@ export function Playbooks() {
                     </div>
                   </div>
 
-                  <div className="grid md:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 min-w-0 md:grid-cols-3 gap-3">
                     <div className="space-y-1">
                       <label>When</label>
                       <select
@@ -543,7 +543,7 @@ export function Playbooks() {
                     </div>
                   </div>
 
-                  <div className="grid md:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-1 min-w-0 md:grid-cols-4 gap-3">
                     <div className="space-y-1">
                       <label>Category</label>
                       <select
@@ -643,7 +643,7 @@ export function Playbooks() {
                     </div>
                   )}
                   {dockerish(step.action.type) && matchingInventory(step.action.type || "", targets, hosts).targets.length === 0 && (
-                    <div className="grid md:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 min-w-0 md:grid-cols-2 gap-3">
                       <div className="space-y-1">
                         <label>
                           {step.action.type?.includes("stack")
@@ -720,7 +720,7 @@ export function Playbooks() {
                     </div>
                   )}
                   {step.action.type === "wait_tcp" && (
-                    <div className="grid md:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 min-w-0 md:grid-cols-2 gap-3">
                       <div className="space-y-1">
                         <label>TCP port to wait for</label>
                         <input
@@ -755,7 +755,7 @@ export function Playbooks() {
                       />
                       Continue if this step fails
                     </label>
-                    <label className="flex items-center gap-2 normal-case tracking-normal">
+                    <label className="flex flex-wrap items-center gap-2 normal-case tracking-normal">
                       Give up after (seconds)
                       <input
                         className="w-24"
@@ -812,26 +812,25 @@ export function Playbooks() {
   );
 }
 
+function ladderTrigger(s: PolicyStep) {
+  if (s.trigger.type === "battery_lte") return `≤ ${s.trigger.value}%`;
+  if (s.trigger.type === "battery_gte") return `≥ ${s.trigger.value}%`;
+  if (s.trigger.all) return "Grid back + battery";
+  return triggerLabel(s.trigger.type);
+}
+
 function Ladder({ steps, kind }: { steps: PolicyStep[]; kind: string }) {
   return (
-    <div className="card p-4 overflow-x-auto max-w-full min-w-0">
+    <div className="card p-4 max-w-full min-w-0 sm:overflow-x-auto">
       <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500 mb-3">
         {kind === "shed" ? "Shed ladder" : "Restore sequence"}
       </div>
-      <div className="flex gap-3 w-max max-w-none">
+      <div className="flex flex-col gap-3 sm:flex-row sm:w-max sm:max-w-none">
         {steps.map((s, i) => (
-          <div key={s.id ?? i} className="w-44 shrink-0 rounded-xl bg-ink-900/80 p-3 border border-white/5">
-            <div className="text-[10px] text-mint">
-              {s.trigger.type === "battery_lte"
-                ? `≤ ${s.trigger.value}%`
-                : s.trigger.type === "battery_gte"
-                  ? `≥ ${s.trigger.value}%`
-                  : s.trigger.all
-                    ? "Grid back + battery"
-                    : triggerLabel(s.trigger.type)}
-            </div>
-            <div className="text-sm mt-1 leading-tight">{s.name}</div>
-            <div className="text-[10px] text-slate-500 mt-2">{actionLabel(s.action.type)}</div>
+          <div key={s.id ?? i} className="w-full sm:w-44 sm:shrink-0 rounded-xl bg-ink-900/80 p-3 border border-white/5">
+            <div className="text-[10px] text-mint">{ladderTrigger(s)}</div>
+            <div className="text-sm mt-1 leading-tight break-words">{s.name}</div>
+            <div className="text-[10px] text-slate-500 mt-2 break-words">{actionLabel(s.action.type)}</div>
           </div>
         ))}
       </div>

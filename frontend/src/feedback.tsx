@@ -47,11 +47,11 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
   return (
     <Ctx.Provider value={apiValue}>
       {children}
-      <div className="fixed bottom-4 right-4 z-50 space-y-2 w-80">
+      <div className="fixed bottom-4 left-4 right-4 z-50 space-y-2 sm:left-auto sm:w-80">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`card px-3 py-2 text-sm shadow-glow ${
+            className={`card px-3 py-2 text-sm shadow-glow break-words ${
               t.kind === "err" ? "border-rose/40 text-rose" : t.kind === "info" ? "text-slate-200" : "text-mint"
             }`}
           >
@@ -62,7 +62,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
       {runWatch && <RunPanel runId={runWatch.runId} title={runWatch.title} onClose={() => setRunWatch(null)} />}
       {result && (
         <Modal title={result.title} onClose={() => setResult(null)}>
-          <pre className={`mono text-xs whitespace-pre-wrap ${result.ok ? "text-slate-200" : "text-rose"}`}>
+          <pre className={`mono text-xs whitespace-pre-wrap break-words ${result.ok ? "text-slate-200" : "text-rose"}`}>
             {result.body}
           </pre>
         </Modal>
@@ -75,9 +75,9 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   return (
     <div className="fixed inset-0 z-40 bg-black/60 grid place-items-center p-4" onClick={onClose}>
       <div className="card w-full max-w-xl max-h-[80vh] overflow-auto p-5" onClick={(e) => e.stopPropagation()}>
-        <div className="flex justify-between items-start gap-3 mb-3">
-          <h2 className="font-medium">{title}</h2>
-          <button className="btn-ghost" onClick={onClose}>
+        <div className="flex justify-between items-start gap-3 mb-3 min-w-0">
+          <h2 className="font-medium break-words min-w-0">{title}</h2>
+          <button className="btn-ghost shrink-0" onClick={onClose}>
             Close
           </button>
         </div>
@@ -96,12 +96,12 @@ function RunPanel({ runId, title, onClose }: { runId: number; title: string; onC
   return (
     <div className="fixed inset-0 z-40 bg-black/60 grid place-items-center p-4" onClick={onClose}>
       <div className="card w-full max-w-2xl max-h-[85vh] overflow-auto p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
-        <div className="flex justify-between items-start gap-3">
-          <div>
+        <div className="flex justify-between items-start gap-3 min-w-0">
+          <div className="min-w-0">
             <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">Run #{runId}</div>
-            <h2 className="font-medium">{title}</h2>
+            <h2 className="font-medium break-words">{title}</h2>
           </div>
-          <button className="btn-ghost" onClick={onClose}>
+          <button className="btn-ghost shrink-0" onClick={onClose}>
             Close
           </button>
         </div>
@@ -124,7 +124,7 @@ function RunPanel({ runId, title, onClose }: { runId: number; title: string; onC
             </div>
           )}
         </div>
-        <div className="mono text-xs space-y-2 max-h-[50vh] overflow-auto">
+        <div className="mono text-xs space-y-2 max-h-[50vh] overflow-y-auto overflow-x-hidden">
           {!detail && <div className="text-slate-500">Loading run…</div>}
           {detail?.events.map((e) => (
             <div key={e.id} className="flex flex-col gap-0.5 sm:grid sm:grid-cols-[70px_50px_1fr] sm:gap-2">

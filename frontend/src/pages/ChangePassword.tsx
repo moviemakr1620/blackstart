@@ -40,7 +40,7 @@ export function ChangePassword() {
           <div className="h-11 w-11 rounded-2xl bg-amber/15 text-amber grid place-items-center">
             <KeyRound />
           </div>
-          <div>
+          <div className="min-w-0">
             <h1 className="text-xl font-semibold">Choose a new password</h1>
             <p className="text-sm text-slate-500">
               This account still has a first-run or default password. Pick your own before continuing.

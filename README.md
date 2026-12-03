@@ -214,6 +214,8 @@ Do not give the Proxmox token `Sys.PowerMgmt` unless a playbook will shut the no
 | **omv** | 443 | Halt / reboot, Docker if SSH can |
 | **ssh** | 22 | Custom commands |
 
+**Synology High Availability.** Point the host at the cluster virtual IP, tick HA, and fill in both node MACs and the active and passive node IPs. On shutdown Blackstart asks the HA cluster API to power off the whole cluster, so the passive node does not take over. If that API does not answer, it shuts the passive node first and the active one last. Restore sends Wake-on-LAN to both MACs. Dry runs log this plan step by step.
+
 ---
 
 The bottom left of the UI shows the app version (for example `v1.0.1`). If GitHub's `main` is ahead, it shows **Update available** (checked every 6 hours, silently skipped if you are offline). The footer does not show a build number or commit SHA.

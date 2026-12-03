@@ -36,7 +36,7 @@ export function Login() {
           <div className="h-11 w-11 rounded-2xl bg-mint/15 text-mint grid place-items-center">
             <Zap />
           </div>
-          <div>
+          <div className="min-w-0">
             <h1 className="text-xl font-semibold">Blackstart</h1>
             <p className="text-sm text-slate-500">Bring the lab down clean. Bring it back alive.</p>
           </div>
@@ -54,12 +54,12 @@ export function Login() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </div>
-        {error && <div className="text-sm text-rose">{error}</div>}
+        {error && <div className="text-sm text-rose break-words">{error}</div>}
         <button className="btn-primary w-full" disabled={busy}>
           {busy ? "Signing in…" : "Enter control room"}
         </button>
         <p className="text-[11px] text-slate-500">
-          First start? The admin password is in <span className="mono text-slate-300">initial-admin-password.txt</span>{" "}
+          First start? The admin password is in <span className="mono text-slate-300 break-all">initial-admin-password.txt</span>{" "}
           in the data folder (or the password you set in the environment). You will choose a new one after signing in.
         </p>
       </form>
